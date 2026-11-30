@@ -4,21 +4,17 @@ using Unity.Collections;
 using Unity.Collections.LowLevel.Unsafe;
 using Unity.Entities;
 using Unity.Mathematics;
-using Unity.Transforms;
 using UnityEngine;
 
 namespace Bag
 {
     public struct BatchContext
     {
-        internal ComponentTypeHandle<LocalToWorld> LocalToWorld;
-
         public MaterialProperty.Cache MaterialPropertyCache;
 
         public BatchContext(EntityManager entityManager)
         {
             MaterialPropertyCache = new(entityManager);
-            LocalToWorld = entityManager.GetComponentTypeHandle<LocalToWorld>(true);
         }
 
         public void Dispose()
@@ -87,11 +83,12 @@ namespace Bag
                 m_Queue = queue;
                 m_Chunk = chunk;
                 m_PropertySet = queue.m_Context->MaterialPropertyCache.GetProperty(chunk.Archetype);
+
                 m_ElementCount = 0;
                 m_BatchCount = 0;
             }
 
-            public unsafe ref Batch Add(UnityObjectRef<Material> material, UnityObjectRef<Mesh> mesh, int entity, int element = 0, int hashCode = 0)
+            public unsafe ref Batch Add(in Instance instance, UnityObjectRef<Material> material, UnityObjectRef<Mesh> mesh, int entity, int element = 0, int hashCode = 0)
             {
                 var key = new BatchKey(material, mesh, m_PropertySet.Hash, hashCode);
                 ref var state = ref m_Queue.m_States->EnsureValueRef(key, out var uninitialized);
@@ -141,7 +138,9 @@ namespace Bag
                 m_ElementToEntity[m_ElementCount] = entity;
                 m_ElementCount++;
 
-                return ref m_Queue.m_Queue->ElementAt(batchIndex);
+                ref var batch = ref m_Queue.m_Queue->ElementAt(batchIndex);
+                batch.Instances.Add(instance);
+                return ref batch;
             }
 
             public unsafe void Dispose()
@@ -153,7 +152,7 @@ namespace Bag
                     {
                         var batchIndex = m_BatchSet[j];
                         ref var batch = ref m_Queue.m_Queue->ElementAt(batchIndex);
-                        m_BatchToProperty[j] = batch.PropertyDataEnsure(property.Name, property.TypeSize, batch.LocalToWorlds.Capacity);
+                        m_BatchToProperty[j] = batch.PropertyDataEnsure(property.Name, property.TypeSize, batch.Instances.Capacity);
                     }
 
                     ref var handle = ref m_Queue.m_Context->MaterialPropertyCache.Handles.ElementAt(property.TypeIndex);
@@ -188,13 +187,6 @@ namespace Bag
                             batch.PropertyDataAdd(m_BatchToProperty[batchSlot], ptr + m_ElementToEntity[elementIndex] * property.TypeSize, property.TypeSize);
                         }
                     }
-                }
-
-                var localToWorlds = (LocalToWorld*)m_Chunk.GetNativeArray(ref m_Queue.m_Context->LocalToWorld).GetUnsafeReadOnlyPtr();
-                for (int i = 0; i < m_ElementCount; i++)
-                {
-                    ref var batch = ref m_Queue.m_Queue->ElementAt(m_BatchSet[m_ElementToBatch[i]]);
-                    batch.LocalToWorlds.Add(localToWorlds[m_ElementToEntity[i]].Value);
                 }
             }
 

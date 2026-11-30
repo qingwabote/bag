@@ -11,6 +11,12 @@ using static Unity.Collections.AllocatorManager;
 
 namespace Bag
 {
+    public struct Instance
+    {
+        public float4x4 objectToWorld;
+        public uint renderingLayerMask;
+    }
+
     public unsafe struct Batch
     {
         private struct PropertyDataStore
@@ -126,7 +132,7 @@ namespace Bag
             }
         }
 
-        public NativeList<float4x4> LocalToWorlds;
+        public NativeList<Instance> Instances;
 
         private PropertyDataStore m_PropertyData;
 
@@ -136,13 +142,12 @@ namespace Bag
         public readonly UnityObjectRef<Material> Material;
         public readonly UnityObjectRef<Mesh> Mesh;
 
-        public readonly int Count => LocalToWorlds.Length;
-        public readonly int Capacity => LocalToWorlds.Capacity;
+        public readonly int Count => Instances.Length;
         public readonly bool PropertyAcquired => m_PropertyData.Count > 0;
 
         public Batch(int capacity, UnityObjectRef<Material> material, UnityObjectRef<Mesh> mesh, AllocatorHandle allocator)
         {
-            LocalToWorlds = new(capacity, allocator);
+            Instances = new(capacity, allocator);
 
             m_PropertyData = new();
 

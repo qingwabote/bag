@@ -5,10 +5,8 @@
         "Unity.Mathematics",
         "Unity.Collections",
         "Unity.Entities",
-        "Unity.Transforms",
         "Unity.Burst",
-        "Bastard",
-        "Unity.Entities.Graphics"
+        "Bastard"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

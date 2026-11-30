@@ -1,9 +1,9 @@
+using System;
 using System.Collections.Generic;
 using Unity.Burst;
 using Unity.Collections;
 using Unity.Collections.LowLevel.Unsafe;
 using Unity.Entities;
-using Unity.Rendering;
 using UnityEngine;
 
 namespace Bag
@@ -118,6 +118,23 @@ namespace Bag
 
         static MaterialProperty()
         {
+            // Use reflection to avoid referencing entities.graphics
+            Type attributeType = null;
+            foreach (var assembly in AppDomain.CurrentDomain.GetAssemblies())
+            {
+                attributeType = assembly.GetType("Unity.Rendering.MaterialPropertyAttribute");
+                if (attributeType != null)
+                {
+                    break;
+                }
+            }
+            if (attributeType == null)
+            {
+                throw new InvalidOperationException("Unity.Rendering.MaterialPropertyAttribute not found.");
+            }
+
+            var nameProperty = attributeType.GetProperty("Name");
+
             s_TypeToProperty.Data = new(8, Allocator.Persistent);
             foreach (var typeInfo in TypeManager.AllTypes)
             {
@@ -125,16 +142,16 @@ namespace Bag
 
                 if (typeof(IComponentData).IsAssignableFrom(type) || typeof(IBufferElementData).IsAssignableFrom(type))
                 {
-                    var attributes = type.GetCustomAttributes(typeof(MaterialPropertyAttribute), false);
+                    var attributes = type.GetCustomAttributes(attributeType, false);
                     if (attributes.Length > 0)
                     {
-                        var attribute = (MaterialPropertyAttribute)attributes[0];
-                        if (attribute.Name.IndexOf("unity_") != -1)
+                        var name = (string)nameProperty.GetValue(attributes[0]);
+                        if (name.IndexOf("unity_") != -1)
                         {
                             continue;
                         }
                         // MaterialProperty.TypeIndex packs the slot index into the per-world handle array, so the slot and s_PropertyTypes order must stay in lockstep
-                        var property = new MaterialProperty(Shader.PropertyToID(attribute.Name), s_PropertyTypes.Count, UnsafeUtility.SizeOf(type), typeInfo.TypeIndex.IsBuffer);
+                        var property = new MaterialProperty(Shader.PropertyToID(name), s_PropertyTypes.Count, UnsafeUtility.SizeOf(type), typeInfo.TypeIndex.IsBuffer);
                         s_PropertyTypes.Add(typeInfo.TypeIndex);
                         s_TypeToProperty.Data.Add(typeInfo.TypeIndex, property);
                     }

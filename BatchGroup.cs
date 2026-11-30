@@ -41,8 +41,6 @@ namespace Bag
                 m_Context->MaterialPropertyCache.Handles.ElementAt(i).Update(this);
             }
 
-            m_Context->LocalToWorld.Update(this);
-
             base.OnUpdate();
         }
     }
